@@ -1,0 +1,96 @@
+packages_config:
+  general:
+    packages:
+      - curl
+      - wget
+      - git
+      - vim
+      - btop
+      - tmux
+      - zsh
+      - aria2
+      - htop
+      - unzip
+      - zip
+      - eza
+      - stow
+      - gh
+    repositories: []
+    scripts:
+      - curl 'https://release-assets.githubusercontent.com/github-production-release-asset/27574418/28b94edb-0352-40f1-9a4f-b9cfdd8ea6ea?sp=r&sv=2018-11-09&sr=b&spr=https&se=2026-05-12T02%3A53%3A33Z&rscd=attachment%3B+filename%3DMeslo.zip&rsct=application%2Foctet-stream&skoid=96c2d410-5711-43a1-aedd-ab1947aa7ab0&sktid=398a6654-997b-47e9-b12b-9515b896b4de&skt=2026-05-12T01%3A53%3A20Z&ske=2026-05-12T02%3A53%3A33Z&sks=b&skv=2018-11-09&sig=vawSnFW5b%2FBK7vbSqyo8%2FuFZ%2BlfTZGLOVJeoWBQX8Ck%3D&jwt=eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJnaXRodWIuY29tIiwiYXVkIjoicmVsZWFzZS1hc3NldHMuZ2l0aHVidXNlcmNvbnRlbnQuY29tIiwia2V5Ijoia2V5MSIsImV4cCI6MTc3ODU1NDY1MywibmJmIjoxNzc4NTUxMDUzLCJwYXRoIjoicmVsZWFzZWFzc2V0cHJvZHVjdGlvbi5ibG9iLmNvcmUud2luZG93cy5uZXQifQ.G-zOGx8UgNcmshaN2svJf_GicQzdHlevdAzrb8oyRl8&response-content-disposition=attachment%3B%20filename%3DMeslo.zip&response-content-type=application%2Foctet-stream' -o /tmp/meslo.zip && unzip -o /tmp/meslo.zip -d /home/mmagalha/.local/share/fonts/ && rm -f /tmp/meslo.zip && fc-cache -f -v
+      - rm -Rf "/home/mmagalha/.oh-my-zsh" && su - mmagalha -c "curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh | sh"
+      - rm -f "/home/mmagalha/.zshrc" 
+      - chsh -s $(which zsh) mmagalha
+    dotfiles:
+      - nvim
+      - tmux
+      - zsh
+      - alacritty
+      - ssh
+
+  ubuntu:
+    repositories:
+      - manager: apt
+        name: google-chrome
+        uri: http://dl.google.com/linux/chrome/deb/
+        components: main
+        suite: stable
+        key_url: https://dl.google.com/linux/linux_signing_key.pub
+      
+      - manager: apt
+        name: vscode
+        uri: https://packages.microsoft.com/repos/code
+        components: main
+        suite: stable
+        key_url: https://packages.microsoft.com/keys/microsoft.asc
+      
+      - manager: apt
+        name: docker
+        uri: https://download.docker.com/linux/ubuntu
+        components: stable
+        suite: "{{ ansible_distribution_release }}"
+        key_url: https://download.docker.com/linux/ubuntu/gpg
+
+      - manager: apt
+        name: 1password
+        uri: https://downloads.1password.com/linux/debian/amd64
+        components: main
+        suite: stable
+        key_url: https://downloads.1password.com/linux/keys/1password.asc
+    packages:
+      - python3-venv
+      - neowofetch
+      - google-chrome-stable
+      - code
+      - docker-ce 
+      - docker-ce-cli
+      - containerd.io
+      - docker-buildx-plugin
+      - docker-compose-plugin
+    scripts: []
+
+  arch:
+    repositories: []
+    packages:
+      - google-chrome
+      - teams-for-linux
+      - 1password
+      - 1password-cli
+      - claude-code
+      - visual-studio-code-bin
+      - sublime-text-4
+      - docker
+    scripts: []
+
+  fedora:
+    repositories:
+      - manager: yum
+        name: vscode
+        description: Visual Studio Code
+        baseurl: https://packages.microsoft.com/yumrepos/vscode
+        gpgkey: https://packages.microsoft.com/keys/microsoft.asc
+        gpgcheck: true
+        enabled: true
+    packages:
+      - code
+    scripts: []

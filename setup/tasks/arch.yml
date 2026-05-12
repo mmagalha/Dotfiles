@@ -1,0 +1,68 @@
+---
+- name: Build merged variables for Arch
+  set_fact:
+    packages_to_install: "{{ ((packages_config.general.packages | default([])) + (packages_config.arch.packages | default([]))) | unique }}"
+    scripts_to_execute: "{{ (packages_config.general.scripts | default([])) + (packages_config.arch.scripts | default([])) }}"
+    dotfiles_to_configure: "{{ ((packages_config.general.dotfiles | default([])) + (packages_config.arch.dotfiles | default([]))) | unique }}"
+
+- name: Update system (Arch)
+  shell: paru -Syu --noconfirm
+  args:
+    executable: /bin/bash
+  register: arch_update_result
+  failed_when: false
+  changed_when: arch_update_result.rc == 0
+
+- name: Install packages (Arch)
+  shell: paru -S --noconfirm {{ packages_to_install | join(' ') }}
+  args:
+    executable: /bin/bash
+  register: arch_install_result
+  failed_when: false
+  changed_when: arch_install_result.rc == 0
+
+- name: Clean files (force mode)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ packages_config.general.clean | default([]) }}"
+  when: force_clean | bool
+
+- name: Execute custom scripts (Arch)
+  shell: "{{ item }}"
+  args:
+    executable: /bin/bash
+  loop: "{{ scripts_to_execute }}"
+  register: arch_script_results
+  failed_when: false
+  changed_when: false
+  environment:
+    HOME: "{{ ansible_user_dir }}"
+
+- name: Show script results (Arch)
+  debug:
+    msg: "Script={{ item.item }} rc={{ item.rc }}"
+  loop: "{{ arch_script_results.results | default([]) }}"
+
+- name: Ensure stow is installed (Arch)
+  shell: paru -S --noconfirm stow
+  args:
+    executable: /bin/bash
+  register: arch_stow_install
+  failed_when: false
+  changed_when: arch_stow_install.rc == 0
+
+- name: Stow dotfiles (Arch)
+  shell: "stow -d \"{{ dotfiles_path }}\" -t \"{{ target_path }}\" \"{{ item }}\""
+  args:
+    chdir: "{{ playbook_dir | dirname }}"
+    executable: /bin/bash
+  loop: "{{ dotfiles_to_configure }}"
+  register: arch_stow_results
+  failed_when: false
+  changed_when: false
+
+- name: Show stow results (Arch)
+  debug:
+    msg: "Dotfile={{ item.item }} rc={{ item.rc }}"
+  loop: "{{ arch_stow_results.results | default([]) }}"

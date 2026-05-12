@@ -1,0 +1,82 @@
+---
+- name: Build merged variables for Fedora
+  set_fact:
+    run_as_root: "{{ ansible_user_id == 'root' }}"
+    repositories_to_configure: "{{ (packages_config.general.repositories | default([])) + (packages_config.fedora.repositories | default([])) }}"
+    packages_to_install: "{{ ((packages_config.general.packages | default([])) + (packages_config.fedora.packages | default([]))) | unique }}"
+    scripts_to_execute: "{{ (packages_config.general.scripts | default([])) + (packages_config.fedora.scripts | default([])) }}"
+    dotfiles_to_configure: "{{ ((packages_config.general.dotfiles | default([])) + (packages_config.fedora.dotfiles | default([]))) | unique }}"
+
+- name: Warn when not root
+  debug:
+    msg: "Tarefas de sistema serão puladas. Execute com: sudo ansible-playbook setup/setup.yml -e force_clean=true"
+  when: not run_as_root | bool
+
+- name: Update system (Fedora)
+  ansible.builtin.dnf:
+    name: "*"
+    state: latest
+  when: run_as_root | bool
+
+- name: Add yum repositories
+  ansible.builtin.yum_repository:
+    name: "{{ item.name }}"
+    description: "{{ item.description | default(item.name) }}"
+    baseurl: "{{ item.baseurl }}"
+    gpgcheck: "{{ item.gpgcheck | default(true) }}"
+    gpgkey: "{{ item.gpgkey | default(omit) }}"
+    enabled: "{{ item.enabled | default(true) }}"
+  loop: "{{ repositories_to_configure | selectattr('manager', 'equalto', 'yum') | list }}"
+  loop_control:
+    label: "{{ item.name | default('yum-repo') }}"
+  when: run_as_root | bool
+
+- name: Install packages (Fedora)
+  ansible.builtin.dnf:
+    name: "{{ packages_to_install }}"
+    state: present
+  when: run_as_root | bool
+
+- name: Clean files (force mode)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ packages_config.general.clean | default([]) }}"
+  when: force_clean | bool
+
+- name: Execute custom scripts (Fedora)
+  shell: "{{ item }}"
+  args:
+    executable: /bin/bash
+  loop: "{{ scripts_to_execute }}"
+  register: fedora_script_results
+  failed_when: false
+  changed_when: false
+  environment:
+    HOME: "{{ ansible_user_dir }}"
+
+- name: Show script results (Fedora)
+  debug:
+    msg: "Script={{ item.item }} rc={{ item.rc }}"
+  loop: "{{ fedora_script_results.results | default([]) }}"
+
+- name: Ensure stow is installed (Fedora)
+  ansible.builtin.dnf:
+    name: stow
+    state: present
+  when: run_as_root | bool
+
+- name: Stow dotfiles (Fedora)
+  shell: "stow -d \"{{ dotfiles_path }}\" -t \"{{ target_path }}\" \"{{ item }}\""
+  args:
+    chdir: "{{ playbook_dir | dirname }}"
+    executable: /bin/bash
+  loop: "{{ dotfiles_to_configure }}"
+  register: fedora_stow_results
+  failed_when: false
+  changed_when: false
+
+- name: Show stow results (Fedora)
+  debug:
+    msg: "Dotfile={{ item.item }} rc={{ item.rc }}"
+  loop: "{{ fedora_stow_results.results | default([]) }}"

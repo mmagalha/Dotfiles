@@ -1,0 +1,6 @@
+Types: deb
+URIs: {{ item.uri }}
+Suites: {{ item.suite | default(ansible_distribution_release) }}
+Components: {{ item.components | default('main') }}
+Architectures: {{ item.arch | default('amd64') }}
+Signed-By: /usr/share/keyrings/{{ item.name }}.gpg

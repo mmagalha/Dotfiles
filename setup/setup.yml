@@ -1,0 +1,44 @@
+---
+- name: Setup Desktop Environment
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: true
+  vars_files:
+    - packages.yml
+
+  vars:
+    force_clean: false
+    dotfiles_path: "."
+    username: "mmagalha"
+    target_path: "/home/mmagalha"
+    distro_id: "{{ ansible_distribution | lower }}"
+    supported_distros:
+      - ubuntu
+      - archlinux
+      - fedora
+
+  pre_tasks:
+    - name: Display distribution information
+      debug:
+        msg: |
+          Distro detectada: {{ distro_id }}
+          Família: {{ ansible_os_family }}
+
+    - name: Fail on unsupported distribution
+      fail:
+        msg: "Distribuição não suportada: {{ distro_id }}"
+      when: distro_id not in supported_distros
+
+  tasks:
+    - name: Run Ubuntu setup
+      include_tasks: tasks/ubuntu.yml
+      when: distro_id == "ubuntu"
+
+    - name: Run Arch setup
+      include_tasks: tasks/arch.yml
+      when: distro_id == "archlinux"
+
+    - name: Run Fedora setup
+      include_tasks: tasks/fedora.yml
+      when: distro_id == "fedora"

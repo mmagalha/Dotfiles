@@ -1,0 +1,119 @@
+---
+- name: Build merged variables for Ubuntu
+  set_fact:
+    repositories_to_configure: "{{ (packages_config.general.repositories | default([])) + (packages_config.ubuntu.repositories | default([])) }}"
+    packages_to_install: "{{ ((packages_config.general.packages | default([])) + (packages_config.ubuntu.packages | default([]))) | unique }}"
+    scripts_to_execute: "{{ (packages_config.general.scripts | default([])) + (packages_config.ubuntu.scripts | default([])) }}"
+    dotfiles_to_configure: "{{ ((packages_config.general.dotfiles | default([])) + (packages_config.ubuntu.dotfiles | default([]))) | unique }}"
+
+- name: Update system (Ubuntu)
+  ansible.builtin.apt:
+    update_cache: true
+    upgrade: dist
+    autoremove: true
+  become: true
+
+- name: Ensure keyrings directory exists
+  ansible.builtin.file:
+    path: /usr/share/keyrings
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  become: true
+
+- name: Download repository signing keys
+  ansible.builtin.get_url:
+    url: "{{ item.key_url }}"
+    dest: "/tmp/{{ item.name }}.asc"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ repositories_to_configure }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.manager == "apt"
+    - item.key_url is defined
+  become: true
+
+- name: dearmor the downloaded signing key file
+  shell: | 
+    rm -f /usr/share/keyrings/{{ item.name }}.gpg
+    gpg --batch --dearmor -o /usr/share/keyrings/{{ item.name }}.gpg /tmp/{{ item.name }}.asc
+  loop: "{{ repositories_to_configure }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.manager == "apt"
+    - item.key_url is defined
+  become: true
+
+- name: Configure apt repositories (.sources format)
+  ansible.builtin.template:
+    src: apt-repository.sources.j2
+    dest: "/etc/apt/sources.list.d/{{ item.name }}.sources"
+    owner: root
+    group: root
+    mode: "0644"
+  loop: "{{ repositories_to_configure }}"
+  loop_control:
+    label: "{{ item.name }}"
+  when:
+    - item.manager == "apt"
+  become: true
+
+- name: Update apt cache
+  ansible.builtin.apt:
+    update_cache: true
+  become: true
+
+- name: Install packages (Ubuntu)
+  ansible.builtin.apt:
+    name: "{{ packages_to_install }}"
+    state: present
+    update_cache: true
+  become: true
+
+- name: Clean files (force mode)
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ packages_config.general.clean | default([]) }}"
+  when: force_clean | bool
+
+- name: Execute custom scripts (Ubuntu)
+  shell: "{{ item }}"
+  args:
+    executable: /bin/bash
+  loop: "{{ scripts_to_execute }}"
+  register: ubuntu_script_results
+  failed_when: false
+  changed_when: false
+
+
+- name: Show script results (Ubuntu)
+  debug:
+    msg: "Script={{ item.item }} rc={{ item.rc }}"
+  loop: "{{ ubuntu_script_results.results | default([]) }}"
+
+- name: Ensure stow is installed (Ubuntu)
+  ansible.builtin.apt:
+    name: stow
+    state: present
+  become: true
+
+- name: Stow dotfiles (Ubuntu)
+  shell: "stow -d \"{{ dotfiles_path }}\" -t \"{{ target_path }}\" \"{{ item }}\""
+  args:
+    chdir: "{{ playbook_dir | dirname }}"
+    executable: /bin/bash
+  loop: "{{ dotfiles_to_configure }}"
+  register: ubuntu_stow_results
+  failed_when: false
+  changed_when: false
+
+- name: Show stow results (Ubuntu)
+  debug:
+    msg: "Dotfile={{ item.item }} rc={{ item.rc }}"
+  loop: "{{ ubuntu_stow_results.results | default([]) }}"
